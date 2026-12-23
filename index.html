@@ -18,7 +18,7 @@ small,.s{font-size:14px;color:var(--sub)}
 <p class="s">Elin(stable 23.362.1)の食事処理を再現。料理の潜在を動かすと、どの段階で足りないか、余るかが色で変わります。</p>
 <style>
 .ctl{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:12px 24px;padding:14px 0;border-block:1px solid var(--line);margin-bottom:16px}
-.ctl label,.lab{display:block;font-size:14px;color:var(--sub)}.wide{grid-column:1/-1}
+.ctl label,.yin label,.lab{display:block;font-size:14px;color:var(--sub)}
 output{font-size:24px;font-weight:700;color:var(--ink);margin-left:6px}
 input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--ink)}
 input[type=number],select{width:100%;height:44px;font:16px inherit;font-family:inherit;padding:0 10px;color:var(--ink);background:var(--soft);border:1px solid var(--line);border-radius:6px}
@@ -27,7 +27,6 @@ input[type=number],select{width:100%;height:44px;font:16px inherit;font-family:i
 :focus-visible{outline:3px solid var(--p2);outline-offset:1px}
 </style>
 <div class="ctl">
-<div class="wide"><label for="y">料理の潜在(1能力あたりの特性値)<output id="yo" for="y"></output></label><input id="y" type="range" min="0" max="400" step="1" value="203"></div>
 <div><span class="lab">食べるのは</span><div class="seg" id="who"><button data-v="pc">PC</button><button data-v="pet">ペット</button></div></div>
 <div id="dw"><label for="d">同行日数</label><select id="d"><option value="0">0日(経験値 1.00倍)</option><option value="360">360日(1.09倍)</option><option value="1000">1000日(1.30倍)</option><option value="1800">1800日(1.54倍)</option><option value="3600">3600日(2.05倍)</option><option value="7200">7200日(2.55倍)</option></select></div>
 <div><label for="c">食事係数(PC基準。ペットは自動で3倍)</label><input id="c" type="number" inputmode="decimal" min="1" max="40" step="0.1" value="10"></div>
@@ -38,6 +37,7 @@ input[type=number],select{width:100%;height:44px;font:16px inherit;font-family:i
 #map td{padding:0}#map td button{width:100%;height:44px;border:0;border-radius:3px;font:500 13px inherit;font-family:inherit;font-variant-numeric:tabular-nums;padding:0;cursor:pointer}
 #map button[aria-pressed=true]{outline:3px solid var(--ink);outline-offset:-1px}
 .ax{display:flex;justify-content:space-between;gap:8px;font-size:14px;color:var(--sub)}
+.ax.top{margin-top:12px}.ax.under{justify-content:center}.yin{margin-top:8px}
 .key{display:flex;margin:12px 0 4px;gap:2px}.key i{flex:1;height:14px}
 .seg.sm{max-width:340px;margin:10px 0}
 #cv{width:100%;height:270px;display:block;touch-action:pan-y;cursor:crosshair}#say{font-size:17px;min-height:5em}
@@ -45,10 +45,12 @@ input[type=number],select{width:100%;height:44px;font:16px inherit;font-family:i
 <div class="two"><section>
 <h2>現在の主能力 × 料理の主能力経験値</h2>
 <div class="seg sm" id="num"><button data-v="y">適正な潜在</button><button data-v="m">1上げる食数</button></div>
-<div class="ax"><span>縦：現在の主能力</span><span>横：料理の主能力経験値</span></div>
-<table id="map"></table>
 <div class="key" aria-hidden="true"><i style="background:var(--n3)"></i><i style="background:var(--n2)"></i><i style="background:var(--n1)"></i><i style="background:var(--ok)"></i><i style="background:var(--p1)"></i><i style="background:var(--p2)"></i><i style="background:var(--p3)"></i></div>
 <div class="ax"><span>不足(適正の1/4以下)</span><span>適正</span><span>過剰(6倍以上)</span></div>
+<div class="ax top"><span>縦：現在の主能力</span></div>
+<table id="map"></table>
+<div class="ax under"><span>横：料理の主能力経験値</span></div>
+<div class="yin"><label for="y">料理の潜在(1能力あたりの特性値)<output id="yo" for="y"></output></label><input id="y" type="range" min="0" max="400" step="1" value="203"></div>
 </section><section>
 <h2 id="ct"></h2><p class="s">縦：100食で上がる主能力。横：料理の潜在。グラフをタップすると、その潜在に変わります。</p>
 <svg id="cv" role="img" aria-labelledby="ct"></svg>
@@ -90,7 +92,7 @@ const CO=['--n3','--n2','--n1','--ok','--p1','--p2','--p3'];
 const zone=(y,o)=>{if(!o)return 6;const r=y/o;return r<.25?0:r<.5?1:r<.7?2:r<=1.5?3:r<=3?4:r<=6?5:6};
 const y2s=y=>Math.round(Math.log10(y)*100),s2y=s=>r2(10**(s/100));
 const ink=z=>z==0||z==6?'var(--bg)':'var(--ink)';
-$('map').innerHTML='<thead><tr><th scope="col"></th>'+XS.map(x=>`<th scope="col">${f(x)}</th>`).join('')+'</tr></thead><tbody>'+LS.map((L,l)=>l).reverse().map(l=>`<tr><th scope="row">${f(LS[l])}</th>`+XS.map((x,i)=>`<td><button data-l="${l}" data-x="${i}"></button></td>`).join('')+'</tr>').join('')+'</tbody>';
+$('map').innerHTML='<tbody>'+LS.map((L,l)=>l).reverse().map(l=>`<tr><th scope="row">${f(LS[l])}</th>`+XS.map((x,i)=>`<td><button data-l="${l}" data-x="${i}"></button></td>`).join('')+'</tr>').join('')+'</tbody><tfoot><tr><th></th>'+XS.map(x=>`<th scope="col">${f(x)}</th>`).join('')+'</tr></tfoot>';
 const cells=[...document.querySelectorAll('#map button')];
 let geo=null;
 const curve=()=>{const l=st.l,x=XS[st.x],o=opt(l,x),{C}=env(),W=$('cv').clientWidth||340,H=270,Lm=44,R=W-12,B=236,A=26;
