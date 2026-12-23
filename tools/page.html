@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>食事の潜在ヒートマップ</title>
+<meta name="claude:search" content="Elinの食事で主能力を育てるとき、料理の潜在が不足・適正・過剰のどれになるかを示す操作式ヒートマップ。縦軸は現在の主能力、横軸は料理の主能力経験値。PCとペット、同行日数、食事係数を切り替え、マスを選ぶと潜在と上がる速さの曲線が出る。">
+<link href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#15171a);--ink:light-dark(#16191d,#f0f1f3);--sub:light-dark(#555c66,#aab1bb);--line:light-dark(#d9dce1,#363b43);--soft:light-dark(#f2f3f5,#20242a);
+--n3:light-dark(#1f5fae,#7db4f5);--n2:light-dark(#6d9fdb,#4a80c0);--n1:light-dark(#c3d8f1,#2b4a6e);--ok:light-dark(#ececec,#3a3d42);--p1:light-dark(#f8d3bd,#6b4029);--p2:light-dark(#ec9364,#b96a3d);--p3:light-dark(#b8450f,#f5a57a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Zen Kaku Gothic New","Hiragino Sans","Noto Sans CJK JP",sans-serif;overflow-x:clip}
+main{max-width:1160px;margin:auto;padding:24px 16px 48px}
+h1{word-break:auto-phrase;text-wrap:balance;font-size:clamp(26px,5vw,40px);line-height:1.2;margin:0 0 6px;font-weight:700}h2{font-size:21px;line-height:1.35;margin:0 0 4px}p{margin:0 0 12px;max-width:44em}
+small,.s{font-size:14px;color:var(--sub)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body><main>
+<h1>潜在は足りないと遅く、多すぎると余る</h1>
+<p class="s">Elin(stable 23.362.1)の食事処理を再現。料理の潜在を動かすと、どの段階で足りないか、余るかが色で変わります。</p>
+<style>
+.ctl{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:12px 24px;padding:14px 0;border-block:1px solid var(--line);margin-bottom:16px}
+.ctl label,.lab{display:block;font-size:14px;color:var(--sub)}.wide{grid-column:1/-1}
+output{font-size:24px;font-weight:700;color:var(--ink);margin-left:6px}
+input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--ink)}
+input[type=number],select{width:100%;height:44px;font:16px inherit;font-family:inherit;padding:0 10px;color:var(--ink);background:var(--soft);border:1px solid var(--line);border-radius:6px}
+.seg{display:flex;background:var(--soft);border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.seg button{flex:1;height:42px;border:0;background:none;color:var(--ink);font:500 15px inherit;font-family:inherit;cursor:pointer}.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+:focus-visible{outline:3px solid var(--p2);outline-offset:1px}
+</style>
+<div class="ctl">
+<div class="wide"><label for="y">料理の潜在(1能力あたりの特性値)<output id="yo" for="y"></output></label><input id="y" type="range" min="0" max="400" step="1" value="203"></div>
+<div><span class="lab">食べるのは</span><div class="seg" id="who"><button data-v="pc">PC</button><button data-v="pet">ペット</button></div></div>
+<div id="dw"><label for="d">同行日数</label><select id="d"><option value="0">0日(経験値 1.00倍)</option><option value="360">360日(1.09倍)</option><option value="1000">1000日(1.30倍)</option><option value="1800">1800日(1.54倍)</option><option value="3600">3600日(2.05倍)</option><option value="7200">7200日(2.55倍)</option></select></div>
+<div><label for="c">食事係数(PC基準。ペットは自動で3倍)</label><input id="c" type="number" inputmode="decimal" min="1" max="40" step="0.1" value="10"></div>
+</div>
+<style>
+.two{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:32px}@media(max-width:900px){.two{grid-template-columns:minmax(0,1fr)}}
+#map{width:100%;border-collapse:separate;border-spacing:2px;table-layout:fixed}#map th{font-weight:500;font-size:13px;color:var(--sub);padding:2px 0}#map th:first-child{width:46px;text-align:right;padding-right:5px}
+#map td{padding:0}#map td button{width:100%;height:44px;border:0;border-radius:3px;font:500 13px inherit;font-family:inherit;font-variant-numeric:tabular-nums;padding:0;cursor:pointer}
+#map button[aria-pressed=true]{outline:3px solid var(--ink);outline-offset:-1px}
+.ax{display:flex;justify-content:space-between;gap:8px;font-size:14px;color:var(--sub)}
+.key{display:flex;margin:12px 0 4px;gap:2px}.key i{flex:1;height:14px}
+.seg.sm{max-width:340px;margin:10px 0}
+#cv{width:100%;height:270px;display:block;touch-action:pan-y;cursor:crosshair}#say{font-size:17px;min-height:5em}
+</style>
+<div class="two"><section>
+<h2>現在の主能力 × 料理の主能力経験値</h2>
+<div class="seg sm" id="num"><button data-v="y">適正な潜在</button><button data-v="m">1上げる食数</button></div>
+<div class="ax"><span>縦：現在の主能力</span><span>横：料理の主能力経験値</span></div>
+<table id="map"></table>
+<div class="key" aria-hidden="true"><i style="background:var(--n3)"></i><i style="background:var(--n2)"></i><i style="background:var(--n1)"></i><i style="background:var(--ok)"></i><i style="background:var(--p1)"></i><i style="background:var(--p2)"></i><i style="background:var(--p3)"></i></div>
+<div class="ax"><span>不足(適正の1/4以下)</span><span>適正</span><span>過剰(6倍以上)</span></div>
+</section><section>
+<h2 id="ct"></h2><p class="s">縦：100食で上がる主能力。横：料理の潜在。グラフをタップすると、その潜在に変わります。</p>
+<svg id="cv" role="img" aria-labelledby="ct"></svg>
+<p id="say" aria-live="polite"></p>
+</section></div>
+<style>.notes{border-top:1px solid var(--line);margin-top:28px;padding-top:18px}.notes li{margin-bottom:6px;max-width:46em}ul{padding-left:1.2em;margin:0}</style>
+<section class="notes"><h2>読み方</h2><ul>
+<li>「適正」は、特性値の合計が同じなら最も速く上がる配分です。1食1上昇に届くマスでは、それを保てる最小の潜在です。適正値の0.7〜1.5倍を「適正」の色にしています。</li>
+<li>過剰でも少し速くなるマスはありますが、同じ点数を経験値に回した方が速くなります。1食1上昇に届いたマスでは、それ以上増やしても変わりません。</li>
+<li>1食で上がる主能力は1まで。1食1上昇に届くマスでは、経験値の余りが潜在不足を補うので、適正な潜在が下がります。</li>
+<li>食事係数10は、品質100のできたて料理を拠点の食事スポットで、空腹の値80のときに食べる程度です。</li>
+<li>数字はその主能力で食べ続けたときの平均で、誤差は数%。ゲーム内の実測ではありません。戦闘やスキルの経験値は含みません。</li>
+</ul></section>
+</main>
+<script>{
+const T="@@",LS=[100,300,500,1000,2000,3000,5000,7000,10000],XS=[50,100,200,500,1000,2000,5000,10000],NU=48,NY=44;
+const tab=(l,i,j)=>parseInt(T.substr((l*NU*NY+i*NY+j)*3,3),36)/1500;
+const cl=(v,a,b)=>Math.max(a,Math.min(b,v)),$=i=>document.getElementById(i);
+// 1上がるのに必要な食数。X=係数×同行倍率×経験値、Y=係数×潜在
+const meals=(l,X,Y)=>{const u=X/(LS[l]+4),U=Math.log(120/.002);if(u>=120)return 1;
+ let a=Math.log(u/.002)/U*47,ex=0;if(a<0){ex=Math.log(.002/u);a=0}
+ const b=cl(Math.log(Math.max(Y,4)/4)/Math.log(15000)*43,0,43),i=Math.min(46,a|0),j=Math.min(42,b|0),p=a-i,q=b-j;
+ return Math.exp(ex+(1-p)*((1-q)*tab(l,i,j)+q*tab(l,i,j+1))+p*((1-q)*tab(l,i+1,j)+q*tab(l,i+1,j+1)))};
+// 合計一定で最速になる潜在の割合(レポートの表)。同行倍率は主能力を割って反映
+const SL=[100,1000,1500,2000,3000,4000,5000,7000,10000,20000],SV=[.32,.325,.31,.285,.233,.197,.17,.134,.103,.055];
+const ratio=e=>{e=cl(e,100,20000);let k=0;while(k<8&&e>SL[k+1])k++;const s=SV[k]+(SV[k+1]-SV[k])*(Math.log(e/SL[k])/Math.log(SL[k+1]/SL[k]));return s/(1-s)};
+const DV={0:1,360:1.09,1000:1.3,1800:1.54,3600:2.05,7200:2.55};
+const st=Object.assign({y:120,who:'pc',d:'1000',c:10,num:'y',l:3,x:3},window.claude?.hot?.data||{});
+const env=()=>({C:st.c*(st.who=='pet'?3:1),D:st.who=='pet'?DV[st.d]:1});
+const M=(l,x,y)=>{const{C,D}=env();return meals(l,C*D*x,C*y)};
+const opt=(l,x)=>{const{C,D}=env(),ray=ratio(LS[l]/D)*x,top=M(l,x,60000/C)*1.03;
+ if(M(l,x,4/C)<=top)return 0;
+ if(M(l,x,ray)>top)return ray;
+ let a=4/C,b=ray;for(let k=0;k<24;k++){const m=Math.sqrt(a*b);M(l,x,m)<=top?b=m:a=m}return b};
+const r2=v=>{if(v<10)return Math.round(v);const p=10**(Math.floor(Math.log10(v))-1);return Math.round(v/p)*p};
+const f=v=>v>=10000?(+(v/10000).toFixed(v<1e5?1:0))+'万':String(v);
+const fm=m=>m<10?String(+m.toFixed(1)):f(r2(m));
+const CO=['--n3','--n2','--n1','--ok','--p1','--p2','--p3'];
+const zone=(y,o)=>{if(!o)return 6;const r=y/o;return r<.25?0:r<.5?1:r<.7?2:r<=1.5?3:r<=3?4:r<=6?5:6};
+const y2s=y=>Math.round(Math.log10(y)*100),s2y=s=>r2(10**(s/100));
+const ink=z=>z==0||z==6?'var(--bg)':'var(--ink)';
+$('map').innerHTML='<thead><tr><th scope="col"></th>'+XS.map(x=>`<th scope="col">${f(x)}</th>`).join('')+'</tr></thead><tbody>'+LS.map((L,l)=>l).reverse().map(l=>`<tr><th scope="row">${f(LS[l])}</th>`+XS.map((x,i)=>`<td><button data-l="${l}" data-x="${i}"></button></td>`).join('')+'</tr>').join('')+'</tbody>';
+const cells=[...document.querySelectorAll('#map button')];
+let geo=null;
+const curve=()=>{const l=st.l,x=XS[st.x],o=opt(l,x),{C}=env(),W=$('cv').clientWidth||340,H=270,Lm=44,R=W-12,B=236,A=26;
+ const xm=Math.max(4*o,o?Math.min(st.y*1.15,9*o):st.y*1.3,20),n=90,pt=[];
+ for(let k=0;k<=n;k++){const y=xm*k/n;pt.push([y,100/M(l,x,y)])}
+ const vm=Math.max(...pt.map(p=>p[1]))*1.12,px=y=>Lm+(R-Lm)*y/xm,py=v=>B-(B-A)*v/vm;geo={xm,Lm,R};
+ const a=o*.7,b=o*1.5,band=(p,q,c,t)=>px(q)-px(p)<2?'':`<rect x="${px(p)}" y="${A}" width="${px(q)-px(p)}" height="${B-A}" fill="var(${c})" opacity=".45"/>`+(px(q)-px(p)>32?`<text x="${(px(p)+px(q))/2}" y="${A-8}" text-anchor="middle" font-size="14" fill="var(--ink)">${t}</text>`:'');
+ const nice=v=>{const p=10**Math.floor(Math.log10(v)),k=v/p;return(k<1.5?1:k<3.5?2:k<7.5?5:10)*p};
+ const tk=(m,k)=>{const s=nice(m/k),r=[];for(let v=0;v<=m;v+=s)r.push(+v.toFixed(4));return r};
+ const cy=Math.min(st.y,xm),cv=100/M(l,x,cy);
+ $('cv').setAttribute('viewBox',`0 0 ${W} ${H}`);
+ $('cv').innerHTML=band(0,a,'--n1','不足')+band(a,Math.min(b,xm),'--ok','適正')+band(b,xm,'--p1','過剰')
+ +tk(vm,3).map(v=>`<line x1="${Lm}" x2="${R}" y1="${py(v)}" y2="${py(v)}" stroke="var(--line)"/><text x="${Lm-6}" y="${py(v)+5}" text-anchor="end" font-size="13" fill="var(--sub)">${v}</text>`).join('')
+ +tk(xm,W<420?3:4).map(v=>px(v)>R-8&&v?'':`<text x="${px(v)}" y="${B+20}" text-anchor="middle" font-size="13" fill="var(--sub)">${f(v)}</text>`).join('')
+ +`<polyline points="${pt.map(p=>px(p[0]).toFixed(1)+','+py(p[1]).toFixed(1)).join(' ')}" fill="none" stroke="var(--ink)" stroke-width="2.5" stroke-linejoin="round"/>`
+ +`<line x1="${px(cy)}" x2="${px(cy)}" y1="${A}" y2="${B}" stroke="var(--ink)" stroke-dasharray="4 3"/><circle cx="${px(cy)}" cy="${py(cv)}" r="7" fill="var(--ink)" stroke="var(--bg)" stroke-width="2"/>`;
+ $('ct').textContent=`主能力${f(LS[l])}、経験値${f(x)}の料理`;
+ const m=M(l,x,st.y),z=zone(st.y,o),oo=r2(o);let t;
+ const base=`潜在${f(st.y)}では、1上げるのに${fm(m)}食。`;
+ if(!o)t=base+'経験値だけで1食1上昇に届くので、潜在は不要です。';
+ else if(z<3)t=base+`不足です。潜在を${f(oo)}に上げると${fm(M(l,x,o))}食になり、食数は${Math.round((1-M(l,x,o)/m)*100)}%減ります。`;
+ else if(z==3)t=base+`適正です(目安は${f(oo)})。潜在を2倍にしても、食数は${Math.max(0,Math.round((1-M(l,x,st.y*2)/m)*100))}%しか減りません。`;
+ else{const k=st.y-o,mv=1-M(l,x+k,o)/m;t=base+`過剰です。潜在を${f(oo)}に下げても食数は${Math.max(0,Math.round((M(l,x,o)/m-1)*100))}%しか増えません。`+(mv>.03?`余った${f(r2(k))}を経験値に回せば、食数は${Math.round(mv*100)}%減ります。`:'')}
+ $('say').textContent=t};
+const draw=()=>{$('yo').textContent=f(st.y);$('dw').style.display=st.who=='pet'?'':'none';
+ for(const g of['who','num'])for(const b of $(g).children)b.setAttribute('aria-pressed',b.dataset.v==st[g]);
+ for(const b of cells){const l=+b.dataset.l,x=+b.dataset.x,o=opt(l,XS[x]),z=zone(st.y,o),m=M(l,XS[x],st.y);
+  b.style.background=`var(${CO[z]})`;b.style.color=ink(z);b.textContent=st.num=='y'?(o?f(r2(o)):'0'):fm(m);
+  b.setAttribute('aria-pressed',l==st.l&&x==st.x);const s=`主能力${LS[l]}、経験値${XS[x]}：${z<3?'不足':z==3?'適正':'過剰'}。適正な潜在${r2(o)}、1上げるのに${fm(m)}食`;b.title=s;b.setAttribute('aria-label',s)}
+ curve()};
+$('y').value=y2s(st.y);$('d').value=st.d;$('c').value=st.c;
+$('y').oninput=e=>{st.y=s2y(+e.target.value);draw()};
+$('d').onchange=e=>{st.d=e.target.value;draw()};
+$('c').oninput=e=>{const v=+e.target.value;if(v>0){st.c=cl(v,.5,40);draw()}};
+for(const g of['who','num'])$(g).onclick=e=>{const v=e.target.dataset.v;if(v){st[g]=v;draw()}};
+$('map').onclick=e=>{const b=e.target.closest('button');if(b){st.l=+b.dataset.l;st.x=+b.dataset.x;draw()}};
+$('cv').onclick=e=>{const r=$('cv').getBoundingClientRect(),y=(e.clientX-r.left-geo.Lm)/(geo.R-geo.Lm)*geo.xm;st.y=cl(r2(Math.max(y,1)),1,10000);$('y').value=y2s(st.y);draw()};
+const ro=new ResizeObserver(curve);ro.observe($('cv'));
+window.claude?.hot?.snapshot?.(()=>st);
+draw();
+}</script></body></html>
